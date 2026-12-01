@@ -110,6 +110,34 @@ function stageShot() {
     state.wolves.push(makeWolf(p.x - 300, p.y + 180, state.rng));
     state.messages.push('Wolves prowl in the dark…');
     state.messages.push('Campfire lit — its glow keeps wolves back.');
+  } else if (shot === 'fight') {
+    // Dusk combat: the player, spear in hand, mid-swing at a lunging wolf,
+    // a lit campfire and a raised wall behind, a second wolf closing in.
+    state.elapsed = CONFIG.dayLengthSec * 0.58;
+    p.hasSpear = true;
+    p.hasTorch = true;
+    p.swingAnim = 0.22;
+    p.angle = Math.atan2(20, 170);
+    p.inv.wood = 8;
+    p.inv.stone = 5;
+    p.inv.berry = 3;
+    p.inv.fiber = 2;
+    p.inv.meat = 2;
+    p.gathered = 31;
+    p.kills = 2;
+    p.crafted = 3;
+    p.health = 88;
+    p.hunger = 74;
+    state.world.fires.push({ x: p.x + 120, y: p.y - 70, burn: 200 });
+    state.world.walls.push({ x: p.x - 100, y: p.y + 50, hp: 40 });
+    const w1 = makeWolf(p.x + 170, p.y + 20, state.rng);
+    w1.angle = Math.atan2(p.y - (p.y + 20), p.x - (p.x + 170));
+    state.wolves.push(w1);
+    const w2 = makeWolf(p.x - 190, p.y - 140, state.rng);
+    w2.angle = Math.atan2(p.y - (p.y - 140), p.x - (p.x - 190));
+    state.wolves.push(w2);
+    state.messages.push('A wolf lunges — drive it back!');
+    state.messages.push('Campfire lit — its glow keeps wolves back.');
   } else if (shot === 'end') {
     state.elapsed = CONFIG.dayLengthSec * 1.32;
     p.health = 0;
@@ -120,6 +148,10 @@ function stageShot() {
     state.over = true;
   }
   state.dayFrac = dayFraction(state.elapsed);
+  // Staged shots hold still (no update loop), so point the camera at the
+  // player here instead of waiting for the follow logic to run.
+  state.camera.x = Math.max(0, Math.min(CONFIG.worldWidth - CONFIG.viewWidth, state.player.x - CONFIG.viewWidth / 2));
+  state.camera.y = Math.max(0, Math.min(CONFIG.worldHeight - CONFIG.viewHeight, state.player.y - CONFIG.viewHeight / 2));
 }
 if (shot) stageShot();
 
@@ -244,6 +276,13 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (shot && state.screen === 'play' && !state.over) {
+    // A staged screenshot: hold the posed scene still so the capture is
+    // exactly the composition the stager built, frame after frame.
+    render(ctx, state);
+    requestAnimationFrame(frame);
+    return;
+  }
   if (state.screen === 'title') {
     if (input.clicked) {
       input.clicked = false;

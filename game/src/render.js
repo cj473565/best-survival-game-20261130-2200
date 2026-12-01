@@ -147,6 +147,20 @@ function drawWall(ctx, w) {
   for (let i = 0; i < 4; i++) ctx.fillRect(w.x - 24 + i * 13, w.y - 8, 3, 16);
 }
 
+// A few embers drift up from a burning fire: the night's warmest detail.
+function drawEmbers(ctx, f, time) {
+  if (f.burn <= 0) return;
+  for (let i = 0; i < 5; i++) {
+    const rise = ((time * 14 + i * 23) % 52);
+    const x = f.x + Math.sin(time * 1.7 + i * 2.4) * 9 + (i - 2) * 5;
+    const y = f.y - 8 - rise;
+    ctx.fillStyle = `rgba(255,${150 + (i % 2) * 60},40,${0.85 * (1 - rise / 52)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 // ---- Creatures -----------------------------------------------------------
 
 function drawPlayer(ctx, p, time) {
@@ -163,6 +177,10 @@ function drawPlayer(ctx, p, time) {
   ctx.beginPath();
   ctx.arc(0, 0, CONFIG.player.radius, 0, Math.PI * 2);
   ctx.fill();
+  // Pale rim so the survivor reads against grass and night alike.
+  ctx.strokeStyle = 'rgba(255,235,200,0.9)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.fillStyle = '#8a4d1d';
   ctx.beginPath();
   ctx.arc(0, -3, 10, 0, Math.PI * 2);
@@ -206,44 +224,60 @@ function drawPlayer(ctx, p, time) {
   ctx.restore();
 }
 
-function drawWolf(ctx, w) {
+function drawWolf(ctx, w, hunting) {
   ctx.save();
   ctx.translate(w.x, w.y);
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.beginPath();
-  ctx.ellipse(0, 10, 13, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 10, 15, 5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.rotate(w.angle);
   ctx.fillStyle = w.hurtTimer > 0 ? '#ff8a7a' : '#6f7680';
   ctx.beginPath();
-  ctx.ellipse(0, 0, 18, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 21, 12, 0, 0, Math.PI * 2);
   ctx.fill();
+  // Dark outline so the wolf reads against grass and night alike.
+  ctx.strokeStyle = '#2b2f36';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   // Snout and ears.
+  ctx.fillStyle = w.hurtTimer > 0 ? '#ff8a7a' : '#6f7680';
   ctx.beginPath();
-  ctx.moveTo(14, -5);
-  ctx.lineTo(26, 0);
-  ctx.lineTo(14, 5);
+  ctx.moveTo(16, -6);
+  ctx.lineTo(30, 0);
+  ctx.lineTo(16, 6);
   ctx.closePath();
   ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(-6, -8);
-  ctx.lineTo(-2, -16);
-  ctx.lineTo(2, -8);
+  ctx.moveTo(-7, -9);
+  ctx.lineTo(-2, -19);
+  ctx.lineTo(3, -9);
   ctx.closePath();
   ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(-6, 8);
-  ctx.lineTo(-2, 16);
-  ctx.lineTo(2, 8);
+  ctx.moveTo(-7, 9);
+  ctx.lineTo(-2, 19);
+  ctx.lineTo(3, 9);
   ctx.closePath();
   ctx.fill();
   // Eyes glow red at night.
   ctx.fillStyle = '#ff3b30';
   ctx.beginPath();
-  ctx.arc(10, -3.5, 2, 0, Math.PI * 2);
-  ctx.arc(10, 3.5, 2, 0, Math.PI * 2);
+  ctx.arc(11, -4, 2.8, 0, Math.PI * 2);
+  ctx.arc(11, 4, 2.8, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  // A hunting wolf warns you: red mark above it while it closes in.
+  if (hunting) {
+    ctx.save();
+    ctx.translate(w.x, w.y - 30);
+    ctx.fillStyle = '#ff3b30';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 0, 0);
+    ctx.restore();
+  }
 }
 
 function drawRabbit(ctx, r) {
@@ -298,6 +332,7 @@ export function render(ctx, state) {
   for (const g of world.grass) drawGrassTuft(ctx, g);
   for (const w of world.walls) drawWall(ctx, w);
   for (const f of world.fires) drawFire(ctx, f, time);
+  for (const f of world.fires) drawEmbers(ctx, f, time);
 
   // Creatures sorted by y so nearer ones overlap farther ones.
   const actors = [
@@ -305,7 +340,10 @@ export function render(ctx, state) {
     ...world.rocks.map((r) => ({ y: r.y, draw: () => drawRock(ctx, r) })),
     ...world.bushes.map((b) => ({ y: b.y, draw: () => drawBush(ctx, b) })),
     ...state.rabbits.map((r) => ({ y: r.y, draw: () => drawRabbit(ctx, r) })),
-    ...state.wolves.map((w) => ({ y: w.y, draw: () => drawWolf(ctx, w) })),
+    ...state.wolves.map((w) => ({
+      y: w.y,
+      draw: () => drawWolf(ctx, w, Math.hypot(w.x - player.x, w.y - player.y) < 340),
+    })),
     { y: player.y, draw: () => drawPlayer(ctx, player, time) },
   ];
   actors.sort((a, b) => a.y - b.y);
